@@ -1,0 +1,50 @@
+services:
+
+  # Serviço 1: Banco de Dados H2 Conteinerizado
+  # Imagem sugerida pelo professor: oscarfonts/h2
+  h2-zelo:
+    image: oscarfonts/h2:latest
+    container_name: h2-zelo
+    ports:
+      - "9092:9092"
+      - "8082:8181"
+    networks:
+      - zelo-network
+    volumes:
+      - h2-zelo-data:/opt/h2-data
+    environment:
+      - H2_OPTIONS=-tcpAllowOthers -webAllowOthers
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # Serviço 2: API Java Spring Boot (Projeto Zelo)
+  api-zelo:
+    container_name: api-zelo
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    networks:
+      - zelo-network
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      h2-zelo:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  zelo-network:
+
+volumes:
+  h2-zelo-data:
